@@ -1,6 +1,6 @@
 // DERAX GAMES player profiles, scores and per-game leaderboard. Public key only.
 (() => {
- const URL='https://uypkuhzzcnqfmxcsihxw.supabase.co/rest/v1/';
+ const URL='https://uypkuhzzcnqfmxcsihxw.supabase.co';
  const KEY='sb_publishable_PH-One2idzRBV-5vTbcAlQ_zhH87nAy';
  const API=URL+'/functions/v1/derax-game-api';
  const GAME=location.pathname.includes('/nexora/')?'nexora':location.pathname.includes('/cosmos/')?'cosmos':'deadfall';
