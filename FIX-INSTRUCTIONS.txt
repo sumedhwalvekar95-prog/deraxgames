@@ -1,0 +1,11 @@
+DERAX GAMES SUPABASE FIX
+
+1. Copy the folders/files in this ZIP over the matching files in your local deraxgames repository.
+2. In Supabase SQL Editor, run supabase/derax-schema.sql.
+3. In Supabase Edge Function settings, ensure secrets SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are set. Never put service role key in GitHub.
+4. Deploy function derax-game-api from the supabase folder. The included supabase/config.toml sets verify_jwt=false because the function validates the actual user access token itself.
+5. Ensure Authentication > Sign In / Providers > Anonymous Sign-Ins is enabled. Email/password remains supported.
+6. Commit and push the changed files.
+7. Test a game page. Open browser DevTools (F12) > Console and Network if errors remain. Supabase Dashboard > Edge Functions > derax-game-api > Logs shows function-side errors.
+
+Important: score values are still read from browser game-over screens, so they are not cheat-proof. This patch fixes authentication and API access flow, player identity, score ownership and leaderboard calls, but production anti-cheat needs authoritative game-server validation.

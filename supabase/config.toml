@@ -1,0 +1,2 @@
+[functions.derax-game-api]
+verify_jwt = false
