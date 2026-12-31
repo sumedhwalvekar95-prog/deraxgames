@@ -1,20 +1,22 @@
-# DERAX GAMES
+DERAX GAMES — upgraded static website
 
-A responsive static gaming portal starter.
-
-## Run locally
-Open `index.html` in a browser.
-
-## Publish on Vercel
+LOCAL PREVIEW
 1. Extract this ZIP.
-2. Open https://vercel.com/new
-3. Import a Git repository containing these three files, or use Vercel CLI from this folder:
-   `vercel.cmd`
-   then for production: `vercel.cmd --prod`
-4. No build command is needed. Set the output directory to `.` if asked.
+2. Open the DERAX-GAMES-UPGRADED folder.
+3. Double-click index.html to preview in your browser.
 
-## Add games
-Edit `index.html` and duplicate a `.game-card` block. Set its `data-name` and `data-category`.
-For a playable game, replace the placeholder card with a link to its hosted game URL.
+PAGES
+- index.html: Home
+- games.html: Game library
+- nexora.html: Nexora detail page
+- deadfall.html: Deadfall Protocol detail page
+- about.html: About the studio
 
-Nexora currently links to https://nexora-sand-two.vercel.app.
+PUBLISHING
+Upload the contents of this folder (including the assets folder) to the root of your existing GitHub Pages repository.
+Keep all filenames and folder names unchanged.
+
+NOTES
+- Nexora opens https://nexora-sand-two.vercel.app
+- Deadfall Protocol opens https://krazygamerr.itch.io/deadfall-protocol
+- This is a static front-end website; it does not include user accounts or server features.

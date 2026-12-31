@@ -1,35 +1,7 @@
-const tabs = [...document.querySelectorAll(".tab")];
-const cards = [...document.querySelectorAll(".game-card")];
-const search = document.getElementById("search");
-const count = document.getElementById("shownCount");
-const empty = document.getElementById("emptyState");
-let filter = "all";
-function updateGames(){
-  const term = search.value.trim().toLowerCase();
-  let shown = 0;
-  cards.forEach(card => {
-    const categoryMatch = filter === "all" || card.dataset.category === filter;
-    const searchMatch = card.dataset.name.toLowerCase().includes(term);
-    const visible = categoryMatch && searchMatch;
-    card.hidden = !visible;
-    if(visible) shown++;
-  });
-  count.textContent = String(shown).padStart(2,"0");
-  empty.hidden = shown !== 0;
-}
-tabs.forEach(tab => tab.addEventListener("click", () => {
-  tabs.forEach(t => t.classList.remove("selected"));
-  tab.classList.add("selected");
-  filter = tab.dataset.filter;
-  updateGames();
-}));
-search.addEventListener("input", updateGames);
-const menu = document.querySelector(".menu-btn");
-menu.addEventListener("click", () => {
-  const open = document.querySelector(".topbar").classList.toggle("menu-open");
-  menu.setAttribute("aria-expanded", String(open));
-});
-document.querySelectorAll("nav a").forEach(a => a.addEventListener("click", () => {
-  document.querySelector(".topbar").classList.remove("menu-open");
-  menu.setAttribute("aria-expanded","false");
-}));
+
+const menu = document.querySelector('.menu-btn');
+const links = document.querySelector('.navlinks');
+if(menu && links){menu.addEventListener('click',()=>{const open=links.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'×':'☰';});}
+const observer = new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('visible');observer.unobserve(entry.target);}}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
+document.querySelectorAll('[data-year]').forEach(el=>el.textContent=new Date().getFullYear());
