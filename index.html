@@ -11,4 +11,161 @@
 <a class="game-card reveal" href="cosmos.html"><div class="game-image"><img src="assets/cosmos-cover.webp" alt="Project Cosmos: Beyond the Stars cover artwork"></div><div class="game-info"><div><span class="tag">SCI-FI / EXPLORATION</span><h3>PROJECT COSMOS</h3><p>Explore strange worlds. Uncover the last memory.</p></div><span class="arrow-link">↗</span></div></a>
 </div></div></section>
 <section class="statement"><div class="wrap reveal"><div class="eyebrow">OUR PHILOSOPHY</div><h2>GAME IS LIFE.<br><span>LIFE IS GAME.</span></h2></div></section></main>
-<footer><div class="wrap footer-row"><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DERAX GAMES</span></a><p>© <span data-year></span> DERAX GAMES. PLAY BEYOND LIMITS.</p><div class="footer-links"><a href="games.html">Games</a><a href="about.html">About</a><a href="mailto:contact@deraxgames.com">Contact</a></div></div></footer><script src="script.js"></script></body></html>
+<footer><div class="wrap footer-row"><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DERAX GAMES</span></a><p>© <span data-year></span> DERAX GAMES. PLAY BEYOND LIMITS.</p><div class="footer-links"><a href="games.html">Games</a><a href="about.html">About</a><a href="mailto:contact@deraxgames.com">Contact</a></div></div></footer><script src="script.js"></script>
+
+<style>
+#deraxNY {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: radial-gradient(circle at center, #102b36, #030609 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  overflow: hidden;
+  color: white;
+  font-family: Arial, sans-serif;
+  animation: nyFadeIn 1s ease;
+}
+
+#deraxNY h1 {
+  font-size: clamp(42px, 9vw, 100px);
+  text-align: center;
+  font-weight: 900;
+  letter-spacing: 5px;
+  margin: 15px;
+  background: linear-gradient(90deg, #fff, #8cff00, #00d9ff, #fff);
+  background-size: 300%;
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: nyGlow 3s linear infinite;
+  text-shadow: 0 0 35px #00d9ff55;
+}
+
+#deraxNY p {
+  font-size: clamp(14px, 3vw, 22px);
+  letter-spacing: 5px;
+  text-align: center;
+  color: #b8faff;
+}
+
+#deraxNY .ny-brand {
+  color: #8cff00;
+  font-weight: bold;
+  letter-spacing: 6px;
+  margin-top: 35px;
+}
+
+#deraxNY button {
+  margin-top: 35px;
+  padding: 13px 30px;
+  border: 1px solid #8cff00;
+  background: #8cff00;
+  color: #071007;
+  font-weight: bold;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.ny-particle {
+  position: absolute;
+  top: -15px;
+  width: 7px;
+  height: 12px;
+  border-radius: 3px;
+  background: #8cff00;
+  animation: nyFall linear forwards;
+  pointer-events: none;
+}
+
+.ny-firework {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #00d9ff;
+  box-shadow: 0 0 12px 4px #00d9ff;
+  animation: nyBurst 1.5s ease-out infinite;
+}
+
+@keyframes nyGlow {
+  to { background-position: 300%; }
+}
+
+@keyframes nyFall {
+  to { transform: translateY(110vh) rotate(720deg); }
+}
+
+@keyframes nyBurst {
+  0% { transform: scale(0); opacity: 1; }
+  100% { transform: scale(12); opacity: 0; }
+}
+
+@keyframes nyFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nyFadeOut {
+  to { opacity: 0; visibility: hidden; }
+}
+</style>
+
+<div id="deraxNY">
+  <div style="font-size:65px">🎆</div>
+  <p>NEW YEAR • NEW ADVENTURES</p>
+  <h1>HAPPY<br>NEW YEAR 2027</h1>
+  <p>LET'S MAKE THIS YEAR LEGENDARY.</p>
+  <div class="ny-brand">DERAX GAMES</div>
+  <button onclick="closeDeraxNY()">LET'S GO! 🚀</button>
+</div>
+
+<script>
+(function () {
+  const overlay = document.getElementById("deraxNY");
+
+  // Show once per browser session
+  if (sessionStorage.getItem("deraxNYSeen")) {
+    overlay.remove();
+    return;
+  }
+
+  sessionStorage.setItem("deraxNYSeen", "yes");
+
+  // Falling confetti
+  for (let i = 0; i < 100; i++) {
+    const particle = document.createElement("div");
+    particle.className = "ny-particle";
+    particle.style.left = Math.random() * 100 + "%";
+    particle.style.background =
+      ["#8cff00", "#00d9ff", "#ffffff", "#ffca28"][i % 4];
+    particle.style.animationDuration = (3 + Math.random() * 5) + "s";
+    particle.style.animationDelay = Math.random() * 4 + "s";
+    overlay.appendChild(particle);
+  }
+
+  // Firework bursts
+  for (let i = 0; i < 12; i++) {
+    const firework = document.createElement("div");
+    firework.className = "ny-firework";
+    firework.style.left = (10 + Math.random() * 80) + "%";
+    firework.style.top = (10 + Math.random() * 75) + "%";
+    firework.style.animationDelay = Math.random() * 2 + "s";
+    overlay.appendChild(firework);
+  }
+
+  // Automatically close after 10 seconds
+  setTimeout(closeDeraxNY, 10000);
+})();
+
+function closeDeraxNY() {
+  const overlay = document.getElementById("deraxNY");
+  if (!overlay) return;
+  overlay.style.animation = "nyFadeOut 0.8s forwards";
+  setTimeout(() => overlay.remove(), 850);
+}
+</script>
+</body></html>
