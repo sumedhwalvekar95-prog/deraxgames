@@ -1,0 +1,1295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>PROJECT COSMOS: BEYOND THE STARS</title>
+  <script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Audiowide';
+      src: url('assets/fonts/Audiowide-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(6, 11, 20, 0.78);
+      --bg-panel-solid: rgba(7, 13, 24, 0.95);
+      --border-cyan: rgba(56, 208, 255, 0.42);
+      --border-amber: rgba(255, 178, 64, 0.55);
+      --border-danger: rgba(255, 68, 92, 0.65);
+      --cyan: #38d0ff;
+      --cyan-bright: #9cebff;
+      --amber: #ffb240;
+      --danger: #ff445c;
+      --green: #38f29c;
+      --purple: #b878ff;
+      --text-main: #e9f4ff;
+      --text-dim: #8ea9c4;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000000;
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Diegetic Visor / Horror / Injury Screen Vignette */
+    #visor-fx-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+      background: radial-gradient(circle at center, transparent 60%, rgba(0, 0, 0, 0.42) 100%);
+      transition: box-shadow 0.25s ease, opacity 0.2s ease;
+    }
+
+    #visor-fx-overlay.injured {
+      box-shadow: inset 0 0 90px rgba(255, 32, 56, 0.45);
+    }
+
+    #visor-fx-overlay.glitch {
+      background:
+        repeating-linear-gradient(0deg, rgba(160, 90, 255, 0.08) 0px, rgba(0, 0, 0, 0.14) 2px, transparent 4px),
+        radial-gradient(circle at center, transparent 45%, rgba(28, 6, 48, 0.65) 100%);
+    }
+
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-radius: 6px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), inset 0 0 12px rgba(56, 208, 255, 0.07);
+    }
+
+    /* Top HUD Row */
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .mission-panel {
+      padding: 9px 12px;
+      max-width: 300px;
+      min-width: 205px;
+    }
+
+    .panel-title {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mission-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12px;
+      line-height: 1.22;
+    }
+
+    .mission-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      color: var(--text-dim);
+    }
+
+    .mission-item.active {
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    .mission-item.done {
+      color: var(--green);
+      text-decoration: line-through;
+      opacity: 0.78;
+    }
+
+    .mission-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-top: 4px;
+      flex-shrink: 0;
+      background: var(--text-dim);
+    }
+
+    .mission-item.active .mission-dot {
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    .mission-item.done .mission-dot {
+      background: var(--green);
+    }
+
+    /* Radio Comms Banner */
+    .comms-banner {
+      padding: 8px 14px;
+      max-width: 420px;
+      text-align: center;
+      border-color: var(--border-amber);
+      background: rgba(12, 16, 28, 0.9);
+      transition: opacity 0.35s ease;
+    }
+
+    .comms-banner.eerie {
+      border-color: var(--border-danger);
+      background: rgba(24, 8, 18, 0.92);
+    }
+
+    .comms-speaker {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 10px;
+      letter-spacing: 1.3px;
+      color: var(--amber);
+      margin-bottom: 2px;
+    }
+
+    .comms-banner.eerie .comms-speaker {
+      color: var(--danger);
+    }
+
+    .comms-text {
+      font-size: 12.5px;
+      color: var(--text-main);
+      line-height: 1.3;
+    }
+
+    /* Top Right Controls */
+    .hud-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 5px;
+      pointer-events: auto;
+      max-width: 440px;
+    }
+
+    .hud-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 11.5px;
+      letter-spacing: 0.7px;
+      padding: 6px 9px;
+      min-height: 34px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .hud-btn:hover, .hud-btn:focus-visible, .hud-btn.active {
+      background: rgba(56, 208, 255, 0.25);
+      border-color: var(--cyan-bright);
+      outline: none;
+    }
+
+    .hud-btn.alert {
+      border-color: var(--border-danger);
+      color: #ff9aa8;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Center Reticle & Interact Prompt */
+    .reticle-wrap {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 12;
+    }
+
+    .reticle-ring {
+      width: 26px;
+      height: 26px;
+      border: 1.5px solid rgba(56, 208, 255, 0.78);
+      border-radius: 50%;
+      position: relative;
+      transition: width 0.15s, height 0.15s, border-color 0.15s;
+    }
+
+    .reticle-ring.flight {
+      width: 46px;
+      height: 46px;
+      border-style: dashed;
+    }
+
+    .reticle-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--cyan-bright);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 6px var(--cyan);
+    }
+
+    .interact-prompt {
+      position: fixed;
+      left: 50%;
+      bottom: 138px;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      font-family: 'Audiowide', sans-serif;
+      font-size: 12.5px;
+      letter-spacing: 0.9px;
+      color: var(--cyan-bright);
+      border-color: var(--cyan);
+      background: rgba(6, 16, 30, 0.9);
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 14;
+      white-space: nowrap;
+    }
+
+    /* Bottom HUD Row */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .vitals-panel {
+      padding: 8px 12px;
+      width: 274px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .bar-label {
+      width: 52px;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 4px;
+      transition: width 0.12s linear;
+    }
+
+    .bar-fill.hp { background: linear-gradient(90deg, #27d980, #6bffb8); }
+    .bar-fill.o2 { background: linear-gradient(90deg, #25b8ff, #80e9ff); }
+    .bar-fill.fuel { background: linear-gradient(90deg, #ff9926, #ffd25a); }
+    .bar-fill.suit { background: linear-gradient(90deg, #8e6cff, #c8a8ff); }
+    .bar-fill.pwr { background: linear-gradient(90deg, #34d8ff, #54ffcb); }
+    .bar-fill.low { background: linear-gradient(90deg, #ff334b, #ff7080) !important; }
+
+    .bar-val {
+      width: 36px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .survival-subrow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: var(--text-dim);
+      border-top: 1px solid rgba(56, 208, 255, 0.18);
+      padding-top: 4px;
+      margin-top: 1px;
+    }
+
+    .injury-tag {
+      color: var(--danger);
+      font-weight: 700;
+      letter-spacing: 0.8px;
+    }
+
+    .telemetry-panel {
+      padding: 9px 12px;
+      min-width: 235px;
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mode-badge {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 10.5px;
+      color: var(--amber);
+      letter-spacing: 1.1px;
+    }
+
+    .telemetry-grid {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .telemetry-grid span em {
+      font-style: normal;
+      color: var(--text-dim);
+      font-weight: 400;
+      margin-right: 4px;
+    }
+
+    .controls-hint {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* Title & Cinematic Overlays */
+    .overlay-full {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at center, rgba(4, 11, 24, 0.34) 0%, rgba(2, 5, 14, 0.84) 100%);
+      pointer-events: auto;
+      text-align: center;
+    }
+
+    .title-kicker {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 4px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .title-main {
+      font-family: 'Audiowide', sans-serif;
+      font-size: clamp(28px, 5vw, 58px);
+      letter-spacing: 4px;
+      margin: 0;
+      color: #ffffff;
+      text-shadow: 0 0 32px rgba(56, 208, 255, 0.68), 0 4px 14px rgba(0, 0, 0, 0.9);
+    }
+
+    .title-sub {
+      font-family: 'Audiowide', sans-serif;
+      font-size: clamp(14px, 2.2vw, 22px);
+      letter-spacing: 6px;
+      color: var(--amber);
+      margin: 8px 0 20px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+
+    .title-desc {
+      max-width: 580px;
+      font-size: 15px;
+      line-height: 1.48;
+      color: #d2e6fa;
+      margin-bottom: 26px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+    }
+
+    .primary-cta {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 16px;
+      letter-spacing: 2px;
+      padding: 14px 34px;
+      min-height: 50px;
+      border-radius: 6px;
+      border: 1.5px solid var(--cyan-bright);
+      background: linear-gradient(135deg, rgba(20, 118, 178, 0.88), rgba(14, 52, 98, 0.94));
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 26px rgba(56, 208, 255, 0.5);
+      transition: transform 0.14s, box-shadow 0.14s, opacity 0.2s;
+    }
+
+    .primary-cta:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 0 36px rgba(56, 208, 255, 0.78);
+    }
+
+    .primary-cta:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    /* Big Bang Cinematic Flash, Blackout, Cryo Readout & Movie Title Card */
+    #cinematic-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      pointer-events: none;
+      background: radial-gradient(circle at center, #ffffff 0%, #fff0c8 40%, #48c2ff 100%);
+      opacity: 0;
+    }
+
+    #cinematic-blackout {
+      position: fixed;
+      inset: 0;
+      z-index: 23;
+      pointer-events: none;
+      background: #000000;
+      opacity: 0;
+    }
+
+    #cinematic-cryo-readout {
+      position: fixed;
+      left: 50%;
+      top: 42%;
+      transform: translate(-50%, -50%);
+      z-index: 25;
+      pointer-events: none;
+      padding: 16px 32px;
+      border: 1.5px solid var(--cyan-bright);
+      background: rgba(4, 14, 28, 0.9);
+      font-family: 'Audiowide', sans-serif;
+      font-size: clamp(16px, 2.5vw, 26px);
+      letter-spacing: 3px;
+      color: var(--cyan-bright);
+      text-shadow: 0 0 16px rgba(56, 208, 255, 0.8);
+      box-shadow: 0 0 36px rgba(56, 208, 255, 0.35);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #cinematic-title-card {
+      position: fixed;
+      inset: 0;
+      z-index: 24;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      opacity: 0;
+    }
+
+    .cinematic-bar {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      padding: 10px 22px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      pointer-events: auto;
+      max-width: 92vw;
+    }
+
+    .cinematic-caption-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: left;
+    }
+
+    .cinematic-stage {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--amber);
+    }
+
+    .cinematic-caption {
+      font-size: 14px;
+      color: var(--text-main);
+      letter-spacing: 0.5px;
+      font-weight: 700;
+    }
+
+    /* Puzzle & Ending Cards */
+    #puzzle-canvas {
+      width: 100%;
+      height: 170px;
+      background: #040a14;
+      border: 1px solid var(--border-cyan);
+      border-radius: 5px;
+      display: block;
+      margin-bottom: 12px;
+    }
+
+    .puzzle-sliders {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .puzzle-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12.5px;
+    }
+
+    .puzzle-slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .photo-plate {
+      margin: 8px 0;
+      padding: 12px 14px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 212, 104, 0.45);
+      font-size: 12px;
+      color: #fff6e0;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .ending-choice-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .ending-card {
+      padding: 14px;
+      border: 1.5px solid var(--border-cyan);
+      border-radius: 8px;
+      background: rgba(10, 18, 34, 0.88);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .story-badge {
+      display: inline-block;
+      font-family: 'Audiowide', sans-serif;
+      font-size: 9px;
+      padding: 2px 5px;
+      border-radius: 3px;
+      background: rgba(255, 178, 64, 0.2);
+      border: 1px solid var(--amber);
+      color: var(--amber);
+      margin-left: auto;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(2, 6, 14, 0.84);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(760px, 95vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 18px;
+      background: var(--bg-panel-solid);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border-cyan);
+      padding-bottom: 10px;
+      gap: 10px;
+    }
+
+    .modal-title {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 16px;
+      color: var(--cyan-bright);
+      letter-spacing: 1.3px;
+      margin: 0;
+    }
+
+    .tab-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    #starmap-canvas, #cctv-canvas {
+      width: 100%;
+      height: 270px;
+      background: #030812;
+      border: 1px solid var(--border-cyan);
+      border-radius: 5px;
+      display: block;
+    }
+
+    #cctv-canvas {
+      height: 300px;
+      border-color: var(--border-danger);
+    }
+
+    .planet-warp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .planet-card {
+      padding: 9px 10px;
+      border: 1px solid var(--border-cyan);
+      border-radius: 6px;
+      background: rgba(12, 24, 44, 0.72);
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      transition: background 0.14s, border-color 0.14s;
+    }
+
+    .planet-card:hover {
+      background: rgba(56, 208, 255, 0.2);
+      border-color: var(--cyan-bright);
+    }
+
+    .planet-card-name {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .planet-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .planet-card-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.25;
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .upgrade-item {
+      padding: 11px;
+      border: 1px solid var(--border-cyan);
+      border-radius: 6px;
+      background: rgba(14, 24, 40, 0.72);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-item.damaged {
+      border-color: var(--border-danger);
+      background: rgba(34, 12, 20, 0.72);
+    }
+
+    .upgrade-name {
+      font-family: 'Audiowide', sans-serif;
+      font-size: 12.5px;
+      color: var(--cyan-bright);
+    }
+
+    .upgrade-desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.3;
+    }
+
+    .upgrade-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .log-card {
+      padding: 12px;
+      border: 1px solid var(--border-cyan);
+      border-radius: 6px;
+      background: rgba(10, 18, 32, 0.78);
+      margin-bottom: 10px;
+    }
+
+    .log-card.locked {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+
+    .log-meta {
+      font-size: 11px;
+      color: var(--amber);
+      letter-spacing: 0.7px;
+      margin: 3px 0 6px;
+    }
+
+    .log-body {
+      font-size: 13px;
+      line-height: 1.4;
+      color: #d6e7f7;
+    }
+
+    /* Graphics & Suit Controls */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      border: 1px solid rgba(56, 208, 255, 0.25);
+      border-radius: 5px;
+      background: rgba(10, 22, 40, 0.6);
+      font-size: 13px;
+      gap: 10px;
+    }
+
+    .setting-select {
+      background: #071426;
+      color: var(--cyan-bright);
+      border: 1px solid var(--border-cyan);
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .led-swatches {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .led-swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      cursor: pointer;
+    }
+
+    .led-swatch.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 12px currentColor;
+      transform: scale(1.1);
+    }
+
+    @media (max-width: 720px) {
+      .mission-panel {
+        max-width: 185px;
+        min-width: 155px;
+        padding: 7px 9px;
+      }
+      .mission-list { font-size: 11px; }
+      .vitals-panel { width: 200px; padding: 7px 9px; }
+      .telemetry-panel { min-width: 142px; padding: 7px 9px; }
+      .controls-hint { display: none; }
+      .hud-btn { min-height: 44px; min-width: 44px; font-size: 11px; padding: 6px 8px; }
+      .interact-prompt { bottom: 164px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="visor-fx-overlay"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="overlay-full">
+    <div class="title-kicker">THE LAST MEMORY // SCI-FI MYSTERY, EXPLORATION &amp; SURVIVAL</div>
+    <h1 class="title-main">PROJECT COSMOS</h1>
+    <div class="title-sub">BEYOND THE STARS</div>
+    <p class="title-desc">
+      The universe has existed before. Witness the rebirth of the cosmos, awaken alone aboard an abandoned research vessel,
+      and follow a familiar human voice across <strong>Earth, The Forgotten Station, The Memory World, and The Archive</strong>.
+      Your greatest weapon is not a gun—it is <strong>curiosity</strong>.
+    </p>
+    <button id="btn-start" class="primary-cta" data-gate="loading" disabled>INITIALIZING UNIVERSE...</button>
+  </div>
+
+  <!-- Big Bang Flash, Blackout, Cryo Readout & Movie Title Reveal -->
+  <div id="cinematic-flash"></div>
+  <div id="cinematic-blackout"></div>
+  <div id="cinematic-cryo-readout">ARCHIVE MEMORY RESTORED: 01</div>
+  <div id="cinematic-title-card">
+    <div class="title-kicker">THE LAST MEMORY</div>
+    <div class="title-main">PROJECT COSMOS</div>
+    <div class="title-sub">BEYOND THE STARS</div>
+  </div>
+
+  <!-- Cinematic Opening / Landing Bar -->
+  <div id="cinematic-bar" class="panel cinematic-bar hidden">
+    <div class="cinematic-caption-wrap">
+      <div id="cinematic-stage" class="cinematic-stage">STAGE I // NOTHINGNESS</div>
+      <div id="cinematic-caption" class="cinematic-caption">...complete darkness.</div>
+    </div>
+    <button id="btn-skip-cinematic" class="hud-btn">SKIP [SPACE]</button>
+  </div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud-layer" class="hud-layer hidden">
+    <div class="hud-top">
+      <div class="panel mission-panel">
+        <div class="panel-title">
+          <span>THE LAST MEMORY</span>
+          <span id="hud-score">0 PTS</span>
+        </div>
+        <ul id="mission-list" class="mission-list"></ul>
+      </div>
+
+      <div id="comms-banner" class="panel comms-banner hidden">
+        <div id="comms-speaker" class="comms-speaker">MYSTERIOUS VOICE // COMMS</div>
+        <div id="comms-text" class="comms-text"></div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-view" class="hud-btn" title="Toggle 1st/3rd Person (V)">CAM [V]</button>
+        <button id="btn-map" class="hud-btn" title="Narrative Star Map (M)">MAP [M]</button>
+        <button id="btn-upgrades" class="hud-btn" title="Repairs, Upgrades &amp; Crafting (U)">ENG [U]</button>
+        <button id="btn-cameras" class="hud-btn alert" title="Ship Security Cameras (K)">CCTV [K]</button>
+        <button id="btn-logs" class="hud-btn" title="Memory Archive &amp; Photographs (L)">ARCHIVE [L]</button>
+        <button id="btn-suit" class="hud-btn" title="Astronaut Suit Customizer (C)">SUIT [C]</button>
+        <button id="btn-graphics" class="hud-btn" title="Graphics Settings (G)">GFX [G]</button>
+        <button id="btn-mute" class="hud-btn" title="Toggle Audio">AUDIO ON</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="panel vitals-panel">
+        <div class="bar-row">
+          <span class="bar-label">HULL/HP</span>
+          <div class="bar-track"><div id="bar-hp" class="bar-fill hp"></div></div>
+          <span id="val-hp" class="bar-val">100%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">OXYGEN</span>
+          <div class="bar-track"><div id="bar-o2" class="bar-fill o2"></div></div>
+          <span id="val-o2" class="bar-val">100%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">FUEL</span>
+          <div class="bar-track"><div id="bar-fuel" class="bar-fill fuel"></div></div>
+          <span id="val-fuel" class="bar-val">100%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">SUIT</span>
+          <div class="bar-track"><div id="bar-suit" class="bar-fill suit"></div></div>
+          <span id="val-suit" class="bar-val">100%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">ENERGY</span>
+          <div class="bar-track"><div id="bar-pwr" class="bar-fill pwr"></div></div>
+          <span id="val-pwr" class="bar-val">100%</span>
+        </div>
+        <div class="survival-subrow">
+          <span id="val-rations">FOOD 100% · H2O 100%</span>
+          <span id="val-injury" class="injury-tag hidden">INJURED</span>
+        </div>
+      </div>
+
+      <div class="panel telemetry-panel">
+        <div id="hud-mode" class="mode-badge">LOC 1 // RESEARCH VESSEL</div>
+        <div class="telemetry-grid">
+          <span><em>ORE</em><strong id="val-ore">0</strong></span>
+          <span><em>MEM</em><strong id="val-crystals">0</strong></span>
+          <span><em>SPD</em><strong id="val-speed">0</strong></span>
+        </div>
+        <div id="hud-controls" class="controls-hint">WASD Move · Mouse Look · E Interact · K CCTV · L Archive · U Eng · M Map</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Center Reticle & Contextual Interact Button -->
+  <div id="reticle-wrap" class="reticle-wrap hidden">
+    <div id="reticle-ring" class="reticle-ring"><div class="reticle-dot"></div></div>
+  </div>
+  <button id="interact-prompt" class="panel interact-prompt hidden">[E] INTERACT</button>
+
+  <!-- Star Map & Narrative Warp Navigation Modal -->
+  <div id="map-modal" class="modal-backdrop hidden">
+    <div class="panel modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">NAVIGATION // THE 5 ARCHIVE LOCATIONS</h2>
+        <button id="btn-close-map" class="hud-btn">CLOSE [M]</button>
+      </div>
+      <canvas id="starmap-canvas" width="680" height="270"></canvas>
+      <div style="margin-top:10px; font-size:12px; color:var(--cyan-bright); letter-spacing:0.6px;">
+        SELECT A DESTINATION TO ENGAGE WARP AUTOPILOT &amp; FOLLOW THE ARCHIVE SIGNAL:
+      </div>
+      <div id="planet-warp-grid" class="planet-warp-grid"></div>
+    </div>
+  </div>
+
+  <!-- Engineering: Ship Repairs, Upgrades & Crafting/Inventory Modal -->
+  <div id="upgrade-modal" class="modal-backdrop hidden">
+    <div class="panel modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">VANGUARD-IX // ENGINEERING &amp; SURVIVAL BAY</h2>
+        <button id="btn-close-upgrades" class="hud-btn">CLOSE [U]</button>
+      </div>
+      <div style="margin-bottom:10px; font-size:13.5px; color:var(--text-dim);">
+        Scrap/Ore: <strong id="upg-ore" style="color:var(--amber)">0</strong> · Alien Crystals: <strong id="upg-crystals" style="color:var(--cyan-bright)">0</strong>
+      </div>
+      <div class="tab-row">
+        <button id="tab-repairs" class="hud-btn active">SHIP REPAIRS</button>
+        <button id="tab-upgrades" class="hud-btn">UPGRADES</button>
+        <button id="tab-craft" class="hud-btn">CRAFT &amp; INVENTORY</button>
+      </div>
+      <div id="upgrade-grid" class="upgrade-grid"></div>
+    </div>
+  </div>
+
+  <!-- Security Cameras (CCTV) Modal -->
+  <div id="camera-modal" class="modal-backdrop hidden">
+    <div class="panel modal-card" style="border-color: var(--border-danger);">
+      <div class="modal-header" style="border-bottom-color: var(--border-danger);">
+        <h2 class="modal-title" style="color:#ff8ea0;">VANGUARD-IX // SECURITY CAMERA NETWORK</h2>
+        <button id="btn-close-cameras" class="hud-btn">CLOSE [K]</button>
+      </div>
+      <div id="cam-feed-tabs" class="tab-row">
+        <button class="hud-btn active" data-cam="0">CAM 01 // BRIDGE</button>
+        <button class="hud-btn" data-cam="1">CAM 02 // ENGINEERING</button>
+        <button class="hud-btn" data-cam="2">CAM 03 // AIRLOCK</button>
+        <button class="hud-btn" data-cam="3">CAM 04 // EXTERIOR HULL</button>
+      </div>
+      <canvas id="cctv-canvas" width="680" height="300"></canvas>
+      <div id="cctv-status" style="margin-top:8px; font-size:12px; color:var(--text-dim);">
+        SIGNAL FEED ACTIVE · YEAR 2499 · ANOMALY SCANNER ONLINE
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Logs & Mystery Archive Modal -->
+  <div id="logs-modal" class="modal-backdrop hidden">
+    <div class="panel modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">DATA ARCHIVE // AUDIO LOGS &amp; MYSTERY</h2>
+        <button id="btn-close-logs" class="hud-btn">CLOSE [L]</button>
+      </div>
+      <div id="logs-summary" style="margin-bottom:12px; font-size:13px; color:var(--amber);"></div>
+      <div id="logs-list"></div>
+    </div>
+  </div>
+
+  <!-- Astronaut Suit Customization Modal -->
+  <div id="suit-modal" class="modal-backdrop hidden">
+    <div class="panel modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">EVA ARMORY // ASTRONAUT SUIT CUSTOMIZER</h2>
+        <button id="btn-close-suit" class="hud-btn">CLOSE [C]</button>
+      </div>
+      <div style="font-size:13px; color:var(--text-dim); margin-bottom:10px;">
+        Select your pressurized EVA suit design, reflective glass helmet visor, and telemetry LED accent (switch to 3rd-person [V] to inspect your astronaut!).
+      </div>
+      <div id="suit-design-grid" class="upgrade-grid"></div>
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-cyan); display:flex; flex-wrap:wrap; justify-content:space-between; gap:14px;">
+        <div>
+          <div style="font-family:'Audiowide',sans-serif; font-size:12px; color:var(--cyan); margin-bottom:6px;">HELMET GLASS VISOR</div>
+          <div id="visor-btn-row" class="preset-row" style="margin-bottom:0"></div>
+        </div>
+        <div>
+          <div style="font-family:'Audiowide',sans-serif; font-size:12px; color:var(--cyan); margin-bottom:6px;">SUIT TELEMETRY LED</div>
+          <div id="led-swatch-row" class="led-swatches"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graphics Settings Modal -->
+  <div id="graphics-modal" class="modal-backdrop hidden">
+    <div class="panel modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">GRAPHICS &amp; RENDERING SETTINGS</h2>
+        <button id="btn-close-graphics" class="hud-btn">CLOSE [G]</button>
+      </div>
+      <div style="font-family:'Audiowide',sans-serif; font-size:12px; color:var(--cyan); margin-bottom:8px;">QUALITY PRESETS</div>
+      <div id="gfx-presets" class="preset-row"></div>
+      <div class="settings-grid">
+        <div class="setting-row">
+          <span>Texture Quality</span>
+          <select id="gfx-tex" class="setting-select">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="ultra">Ultra</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Dynamic Shadows</span>
+          <select id="gfx-shadows" class="setting-select">
+            <option value="off">Off</option>
+            <option value="low">Low (512)</option>
+            <option value="medium">Medium (1024)</option>
+            <option value="high">High (2048)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>PBR Reflections</span>
+          <select id="gfx-reflections" class="setting-select">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Lighting &amp; Bloom</span>
+          <select id="gfx-bloom" class="setting-select">
+            <option value="off">Off</option>
+            <option value="subtle">Subtle</option>
+            <option value="high">High</option>
+            <option value="cinematic">Cinematic</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Ambient Occlusion &amp; Fog</span>
+          <select id="gfx-aofog" class="setting-select">
+            <option value="off">Off</option>
+            <option value="low">Low</option>
+            <option value="high">High</option>
+            <option value="cinematic">Cinematic</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Space &amp; Particle Effects</span>
+          <select id="gfx-effects" class="setting-select">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="ultra">Ultra</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Anti-Aliasing</span>
+          <select id="gfx-aa" class="setting-select">
+            <option value="off">Off</option>
+            <option value="on">On (MSAA)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Draw Distance</span>
+          <select id="gfx-dist" class="setting-select">
+            <option value="2200">Near (2.2 km)</option>
+            <option value="3600">Medium (3.6 km)</option>
+            <option value="5200">Far (5.2 km)</option>
+            <option value="7200">Ultra (7.2 km)</option>
+            <option value="9500">Cinematic (9.5 km)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Resolution Scale</span>
+          <select id="gfx-res" class="setting-select">
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150% (Retina)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Environmental Harmonic Alignment Puzzle Modal -->
+  <div id="puzzle-modal" class="modal-backdrop hidden">
+    <div class="panel modal-card">
+      <div class="modal-header">
+        <h2 id="puzzle-title" class="modal-title">HARMONIC SIGNAL ALIGNMENT</h2>
+        <button id="btn-close-puzzle" class="hud-btn">CLOSE [ESC]</button>
+      </div>
+      <div id="puzzle-subtitle" style="font-size:13px; color:var(--text-dim); margin-bottom:10px;"></div>
+      <canvas id="puzzle-canvas" width="680" height="170"></canvas>
+      <div class="puzzle-sliders">
+        <div class="puzzle-slider-row">
+          <span style="width:110px; color:var(--cyan-bright); font-weight:700;">FREQUENCY A</span>
+          <input id="puz-s1" type="range" min="10" max="90" value="50">
+          <span id="puz-v1" style="width:42px; text-align:right;">50 Hz</span>
+        </div>
+        <div class="puzzle-slider-row">
+          <span style="width:110px; color:var(--amber); font-weight:700;">PHASE B</span>
+          <input id="puz-s2" type="range" min="10" max="90" value="50">
+          <span id="puz-v2" style="width:42px; text-align:right;">50°</span>
+        </div>
+        <div class="puzzle-slider-row">
+          <span style="width:110px; color:var(--green); font-weight:700;">HARMONIC C</span>
+          <input id="puz-s3" type="range" min="10" max="90" value="50">
+          <span id="puz-v3" style="width:42px; text-align:right;">50%</span>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div id="puzzle-match-label" style="font-family:'Audiowide',sans-serif; font-size:13px; color:var(--amber);">SIGNAL MATCH: 0%</div>
+        <button id="btn-puzzle-lock" class="primary-cta" style="padding:10px 22px; min-height:42px; font-size:13px;" disabled>LOCK RESONANCE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- The Archive: Final Choice Modal (3 Meaningful Endings) -->
+  <div id="archive-choice-modal" class="modal-backdrop hidden">
+    <div class="panel modal-card" style="border-color: var(--amber);">
+      <div class="modal-header" style="border-bottom-color: var(--amber);">
+        <h2 class="modal-title" style="color:var(--amber);">THE ARCHIVE // FINAL DECISION</h2>
+        <button id="btn-close-archive" class="hud-btn">STEP BACK [ESC]</button>
+      </div>
+      <div style="font-size:13.5px; color:#e4eef8; line-height:1.45; margin-bottom:8px;">
+        Before you floats the living core of <strong>THE ARCHIVE</strong>—holding the memory of every human voice that ever existed across cycles.
+        Echo-01 falls silent, leaving the fate of the next universe entirely in your hands.
+      </div>
+      <div id="ending-choice-grid" class="ending-choice-grid"></div>
+    </div>
+  </div>
+
+  <!-- Cinematic Ending Epilogue Overlay -->
+  <div id="ending-overlay" class="overlay-full hidden">
+    <div class="title-kicker" id="end-code">ENDING</div>
+    <h1 class="title-main" id="end-title">THE LAST MEMORY</h1>
+    <div class="title-sub" id="end-tagline">PROJECT COSMOS: BEYOND THE STARS</div>
+    <p class="title-desc" id="end-epilogue" style="max-width:680px; font-size:15.5px;"></p>
+    <div id="end-stats" style="font-size:13px; color:var(--cyan-bright); margin-bottom:22px; letter-spacing:0.8px;"></div>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+      <button id="btn-end-return" class="hud-btn" style="padding:12px 22px; font-size:13px;">RETURN TO ARCHIVE</button>
+      <button id="btn-end-replay" class="primary-cta" style="padding:12px 28px; font-size:14px;">BEGIN NEW CYCLE</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Expedition Complete Modal -->
+  <div id="gameover-overlay" class="overlay-full hidden">
+    <div class="title-kicker" id="go-kicker">MISSION TERMINATED</div>
+    <h1 class="title-main" id="go-title">SIGNAL LOST</h1>
+    <p class="title-desc" id="go-desc">Your expedition has ended.</p>
+    <button id="btn-restart" class="primary-cta">RELAUNCH EXPEDITION</button>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

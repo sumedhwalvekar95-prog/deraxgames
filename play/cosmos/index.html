@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050706"><title>Project Cosmos | DERAX GAMES</title><style>
+:root{color-scheme:dark;--green:#9cff38}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050706;color:#f4f7f4;font-family:Arial,sans-serif}
+.launchbar{height:46px;position:fixed;z-index:9999;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:rgba(5,8,6,.92);border-bottom:1px solid rgba(156,255,56,.28);backdrop-filter:blur(12px)}
+.brand{color:#f4f7f4;text-decoration:none;font-weight:900;letter-spacing:.12em;font-size:12px}.brand b{color:var(--green)}.actions{display:flex;gap:8px;align-items:center}
+.actions a,.actions button{border:1px solid rgba(156,255,56,.4);background:#101810;color:#efffe5;padding:8px 12px;border-radius:4px;text-decoration:none;font-size:11px;font-weight:800;letter-spacing:.06em;cursor:pointer}
+.actions .play{background:var(--green);color:#071006;border-color:var(--green)}#game-frame{position:absolute;left:0;top:46px;width:100%;height:calc(100% - 46px);border:0;background:#050706}
+body:fullscreen #game-frame{top:0;height:100%}body:fullscreen .launchbar{display:none}
+@media(max-width:520px){.launchbar{height:42px;padding:0 8px}.actions a,.actions button{padding:7px 8px;font-size:10px}#game-frame{top:42px;height:calc(100% - 42px)}}
+</style></head><body><header class="launchbar"><a class="brand" href="../../index.html"><b>DERAX</b> GAMES / PROJECT COSMOS</a><div class="actions"><a href="../../cosmos.html">GAME INFO</a><a href="../../games.html">ALL GAMES</a><button class="play" id="fullscreen" type="button">FULLSCREEN</button></div></header>
+<iframe id="game-frame" src="../../games/cosmos/index.html" title="Project Cosmos gameplay" allow="autoplay; fullscreen; gamepad; pointer-lock; accelerometer; gyroscope" allowfullscreen></iframe>
+<script>const frame=document.getElementById('game-frame');document.getElementById('fullscreen').addEventListener('click',async()=>{try{if(!document.fullscreenElement)await frame.requestFullscreen();else await document.exitFullscreen()}catch(e){try{await frame.contentWindow.document.documentElement.requestFullscreen()}catch(_){}}});</script></body></html>

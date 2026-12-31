@@ -1,0 +1,1584 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="landscape">
+  <title>Deadfall Protocol</title>
+  
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+    "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+  }}
+  </script>
+  <script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(10, 14, 20, 0.78);
+      --bg-panel-strong: rgba(8, 11, 16, 0.90);
+      --border-tac: rgba(185, 205, 220, 0.22);
+      --accent-red: #e53935;
+      --accent-amber: #f59e0b;
+      --accent-green: #22c55e;
+      --accent-cyan: #38bdf8;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #070a0f;
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Loading gate */
+    #loading-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: radial-gradient(circle at center, #111824 0%, #05070b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.35s ease;
+    }
+    #loading-gate.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .load-title {
+      font-size: clamp(28px, 4vw, 48px);
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #f8fafc;
+      text-shadow: 0 0 24px rgba(229, 57, 53, 0.45);
+    }
+    .load-bar-track {
+      width: min(320px, 70vw);
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .load-bar-fill {
+      width: 35%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-red), var(--accent-amber));
+      transition: width 0.25s ease;
+    }
+    .load-sub {
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Cinematic Main Menu */
+    #main-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(24px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+      background: linear-gradient(90deg, rgba(5, 8, 13, 0.86) 0%, rgba(5, 8, 13, 0.46) 48%, rgba(5, 8, 13, 0.14) 100%);
+      pointer-events: auto;
+    }
+    #main-menu.hidden {
+      display: none;
+    }
+    .menu-header {
+      max-width: 520px;
+    }
+    .menu-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: #fca5a5;
+      background: rgba(229, 57, 53, 0.18);
+      border: 1px solid rgba(229, 57, 53, 0.48);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .menu-title {
+      margin: 0;
+      font-size: clamp(34px, 5.2vw, 62px);
+      line-height: 0.98;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.85);
+    }
+    .menu-title span {
+      color: var(--accent-red);
+    }
+    .menu-tagline {
+      margin: 10px 0 0;
+      font-size: clamp(13px, 1.5vw, 16px);
+      color: #cbd5e1;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+    .menu-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: min(310px, 76vw);
+      margin: auto 0;
+    }
+    .menu-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      min-height: 46px;
+      background: rgba(12, 18, 26, 0.78);
+      border: 1px solid var(--border-tac);
+      border-left: 4px solid rgba(148, 163, 184, 0.5);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+    .menu-btn:hover:not(:disabled),
+    .menu-btn:focus-visible:not(:disabled) {
+      background: rgba(229, 57, 53, 0.24);
+      border-color: rgba(229, 57, 53, 0.8);
+      border-left-color: var(--accent-red);
+      transform: translateX(6px);
+      outline: none;
+    }
+    .menu-btn.primary {
+      background: linear-gradient(90deg, rgba(229, 57, 53, 0.86), rgba(185, 28, 28, 0.75));
+      border-color: rgba(252, 165, 165, 0.55);
+      border-left-color: #ffffff;
+    }
+    .menu-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+    .menu-btn .btn-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      opacity: 0.85;
+    }
+    .menu-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: #cbd5e1;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+    .menu-records {
+      display: flex;
+      gap: 18px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+    }
+
+    /* Modals (Modes, Settings, Pause, GameOver, Exit) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(4, 7, 12, 0.76);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+    }
+    .modal-card {
+      width: min(560px, 94vw);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--bg-panel-strong);
+      border: 1px solid rgba(226, 232, 240, 0.24);
+      border-top: 3px solid var(--accent-red);
+      padding: 22px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    }
+    .modal-title {
+      margin: 0 0 14px;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .mode-card {
+      background: rgba(20, 28, 38, 0.85);
+      border: 1px solid var(--border-tac);
+      padding: 14px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .mode-card.active,
+    .mode-card:hover {
+      border-color: var(--accent-red);
+      background: rgba(229, 57, 53, 0.16);
+    }
+    .mode-card h4 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #f8fafc;
+    }
+    .mode-card p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.35;
+      color: #cbd5e1;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 15px;
+    }
+    .setting-row label {
+      color: #e2e8f0;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .setting-row input[type="range"] {
+      width: 170px;
+      accent-color: var(--accent-red);
+    }
+    .setting-row select {
+      background: #111827;
+      color: #f8fafc;
+      border: 1px solid var(--border-tac);
+      padding: 6px 10px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+    }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .tac-btn {
+      padding: 10px 18px;
+      min-height: 44px;
+      background: rgba(24, 34, 48, 0.9);
+      border: 1px solid var(--border-tac);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .tac-btn.primary {
+      background: var(--accent-red);
+      border-color: #fca5a5;
+    }
+    .tac-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    /* In-Game AAA HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-rows: auto 1fr auto;
+      gap: 10px;
+    }
+    #hud.hidden {
+      display: none;
+    }
+
+    /* Top-left: Radar Minimap */
+    .hud-top-left {
+      grid-column: 1;
+      grid-row: 1;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .minimap-frame {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-tac);
+      border-top: 2px solid var(--accent-cyan);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .minimap-label {
+      position: absolute;
+      bottom: 3px;
+      left: 5px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #94a3b8;
+      letter-spacing: 0.08em;
+    }
+
+    /* Top-center: Objective Tracker + Boss Bar */
+    .hud-top-center {
+      grid-column: 2;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: min(440px, 46vw);
+    }
+    .objective-plate {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-tac);
+      border-left: 3px solid var(--accent-amber);
+      padding: 7px 14px;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+    .objective-kicker {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--accent-amber);
+      text-transform: uppercase;
+    }
+    .objective-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.04em;
+    }
+    #boss-bar-wrap {
+      width: min(360px, 42vw);
+      background: var(--bg-panel-strong);
+      border: 1px solid rgba(229, 57, 53, 0.65);
+      padding: 6px 10px;
+    }
+    #boss-bar-wrap.hidden {
+      display: none;
+    }
+    .boss-name {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #fca5a5;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+    .boss-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    #boss-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #b91c1c, #ef4444, #f97316);
+      transition: width 0.12s ease;
+    }
+
+    /* Top-right: Wave, Score, Time/Weather, Pause */
+    .hud-top-right {
+      grid-column: 3;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .wave-plate {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-tac);
+      border-right: 3px solid var(--accent-red);
+      padding: 7px 14px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+    .stat-block {
+      text-align: right;
+    }
+    .stat-kicker {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .stat-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .stat-val.red {
+      color: #f87171;
+    }
+    .hud-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .env-chip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-tac);
+      padding: 4px 10px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    #btn-pause-hud {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 36px;
+      padding: 4px 12px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-tac);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+    }
+
+    /* Killfeed */
+    #killfeed {
+      position: fixed;
+      top: 124px;
+      right: 16px;
+      z-index: 32;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .kill-item {
+      background: rgba(10, 14, 20, 0.72);
+      border-right: 3px solid var(--accent-amber);
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #f8fafc;
+    }
+    .kill-item.hs {
+      border-right-color: var(--accent-red);
+      color: #fca5a5;
+    }
+
+    /* Bottom-left: Health, Stamina, Grenades */
+    .hud-bottom-left {
+      grid-column: 1;
+      grid-row: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .vitals-plate {
+      width: min(260px, 40vw);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-tac);
+      border-left: 3px solid var(--accent-green);
+      padding: 10px 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+    .vital-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 4px;
+    }
+    .vital-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+    }
+    .vital-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .bar-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    .bar-track.thin {
+      height: 5px;
+      margin-bottom: 6px;
+    }
+    #hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #16a34a, #22c55e);
+      transition: width 0.1s ease;
+    }
+    #stamina-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+    }
+    .tactical-mini-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    /* Bottom-center: Contextual Prompt / Pointer Lock Hint */
+    .hud-bottom-center {
+      grid-column: 2;
+      grid-row: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    #prompt-banner {
+      background: rgba(10, 14, 20, 0.84);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fde68a;
+      text-transform: uppercase;
+    }
+    #prompt-banner.hidden {
+      display: none;
+    }
+
+    /* Bottom-right: Weapon & Ammo */
+    .hud-bottom-right {
+      grid-column: 3;
+      grid-row: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .weapon-plate {
+      min-width: 225px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-tac);
+      border-right: 3px solid var(--accent-amber);
+      padding: 10px 14px;
+      text-align: right;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+    .weapon-name-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 2px;
+    }
+    .weapon-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #f8fafc;
+    }
+    .weapon-mode {
+      font-size: 11px;
+      color: var(--accent-amber);
+      letter-spacing: 0.12em;
+    }
+    .ammo-row {
+      display: flex;
+      justify-content: flex-end;
+      align-items: baseline;
+      gap: 6px;
+      font-family: 'SpaceMono', monospace;
+    }
+    #ammo-mag {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      color: #ffffff;
+    }
+    #ammo-mag.low {
+      color: var(--accent-red);
+    }
+    #ammo-res {
+      font-size: 16px;
+      color: var(--text-muted);
+    }
+    .weapon-slots {
+      display: flex;
+      gap: 4px;
+      margin-top: 6px;
+      justify-content: flex-end;
+    }
+    .w-slot {
+      padding: 2px 7px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #94a3b8;
+    }
+    .w-slot.active {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: var(--accent-amber);
+      color: #ffffff;
+    }
+
+    /* Crosshair & Hitmarker */
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 36px;
+      height: 36px;
+      z-index: 31;
+      pointer-events: none;
+    }
+    #crosshair.hidden {
+      display: none;
+    }
+    .ch-line {
+      position: absolute;
+      background: rgba(248, 250, 252, 0.9);
+      box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+    }
+    .ch-top { width: 2px; height: 8px; left: 17px; top: 3px; }
+    .ch-bot { width: 2px; height: 8px; left: 17px; bottom: 3px; }
+    .ch-left { width: 8px; height: 2px; top: 17px; left: 3px; }
+    .ch-right { width: 8px; height: 2px; top: 17px; right: 3px; }
+    .ch-dot { width: 2px; height: 2px; left: 17px; top: 17px; border-radius: 50%; }
+
+    #hitmarker {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) rotate(45deg);
+      width: 24px;
+      height: 24px;
+      z-index: 32;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.08s ease;
+    }
+    #hitmarker.show { opacity: 1; }
+    #hitmarker::before, #hitmarker::after {
+      content: '';
+      position: absolute;
+      background: #ffffff;
+      box-shadow: 0 0 6px rgba(0,0,0,0.9);
+    }
+    #hitmarker.crit::before, #hitmarker.crit::after {
+      background: #ff2e2e;
+      box-shadow: 0 0 10px rgba(255, 46, 46, 0.95);
+    }
+    #hitmarker::before { width: 2px; height: 24px; left: 11px; top: 0; }
+    #hitmarker::after { width: 24px; height: 2px; left: 0; top: 11px; }
+
+    /* Sniper Scope Overlay */
+    #sniper-scope {
+      position: fixed;
+      inset: 0;
+      z-index: 28;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 27%, rgba(0, 0, 0, 0.96) 36%);
+      display: none;
+    }
+    #sniper-scope.active {
+      display: block;
+    }
+    #sniper-scope::before {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; top: 50%;
+      height: 1px;
+      background: rgba(20, 20, 20, 0.85);
+    }
+    #sniper-scope::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0; left: 50%;
+      width: 1px;
+      background: rgba(20, 20, 20, 0.85);
+    }
+
+    /* Damage Vignette */
+    #damage-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 48%, rgba(200, 18, 18, 0.72) 100%);
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+
+    @media (max-height: 460px) {
+      .minimap-frame { width: 96px; height: 96px; }
+      .vitals-plate { width: 200px; padding: 7px 10px; }
+      .weapon-plate { min-width: 180px; padding: 7px 10px; }
+      #ammo-mag { font-size: 24px; }
+      .menu-title { font-size: 32px; }
+      .menu-btn { padding: 8px 14px; min-height: 40px; font-size: 14px; }
+    }
+
+    /* Multiplayer Lobby Modal */
+    .mp-card {
+      width: min(640px, 95vw);
+      border-top: 3px solid var(--accent-cyan);
+    }
+    .mp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .mp-header .modal-title {
+      margin: 0;
+    }
+    .mp-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(15, 23, 36, 0.9);
+      border: 1px solid var(--border-tac);
+      color: #cbd5e1;
+    }
+    .mp-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .mp-status-pill.connected .mp-status-dot {
+      background: var(--accent-green);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.85);
+    }
+    .mp-status-pill.connecting .mp-status-dot {
+      background: var(--accent-amber);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+    }
+    .mp-status-pill.error .mp-status-dot {
+      background: var(--accent-red);
+      box-shadow: 0 0 8px rgba(229, 57, 53, 0.85);
+    }
+    .mp-field-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .mp-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .mp-field label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .mp-input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      background: rgba(7, 11, 18, 0.92);
+      border: 1px solid var(--border-tac);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .mp-input:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+    }
+    .mp-input.code-input {
+      text-transform: uppercase;
+      letter-spacing: 0.24em;
+      font-size: 16px;
+      text-align: center;
+    }
+    .mp-split-panels {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .mp-subpanel {
+      background: rgba(14, 20, 30, 0.78);
+      border: 1px solid var(--border-tac);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mp-subpanel h4 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #e2e8f0;
+    }
+    .mp-room-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: rgba(14, 22, 34, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-left: 4px solid var(--accent-cyan);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .mp-code-kicker {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .mp-code-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: #f8fafc;
+    }
+    .mp-roster {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mp-slot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: rgba(14, 20, 30, 0.85);
+      border: 1px solid var(--border-tac);
+      border-left: 3px solid #475569;
+      min-height: 54px;
+    }
+    .mp-slot.filled {
+      border-left-color: var(--accent-cyan);
+    }
+    .mp-slot.ready {
+      border-left-color: var(--accent-green);
+    }
+    .mp-slot.empty {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+    .mp-slot-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #f8fafc;
+    }
+    .mp-slot-meta {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+    }
+    .mp-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mp-badge {
+      padding: 3px 7px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .mp-badge.host {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.5);
+    }
+    .mp-badge.ready {
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(34, 197, 94, 0.55);
+    }
+    .mp-badge.not-ready {
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.12);
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+    .mp-notice {
+      margin-top: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      background: rgba(229, 57, 53, 0.14);
+      border: 1px solid rgba(229, 57, 53, 0.45);
+      color: #fecaca;
+    }
+    .mp-notice.info {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .mp-notice.hidden,
+    .mp-view.hidden {
+      display: none;
+    }
+    .tac-btn.accent-cyan {
+      background: rgba(14, 116, 144, 0.85);
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+    .tac-btn.accent-green {
+      background: rgba(21, 128, 61, 0.88);
+      border-color: rgba(134, 239, 172, 0.65);
+    }
+    .tac-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: none;
+    }
+
+    /* Multiplayer Co-Op Team Health HUD Panel (under minimap) */
+    .hud-top-left {
+      flex-direction: column;
+    }
+    #mp-team-panel {
+      width: 196px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-tac);
+      border-left: 3px solid var(--accent-cyan);
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+    #mp-team-panel.hidden {
+      display: none;
+    }
+    .mp-team-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+    }
+    .mp-mate-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .mp-mate-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #f1f5f9;
+    }
+    .mp-mate-status {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #86efac;
+    }
+    .mp-mate-status.downed {
+      color: #fca5a5;
+    }
+    .mp-mate-status.dead {
+      color: #94a3b8;
+    }
+    .mp-mate-bar {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .mp-mate-fill {
+      height: 100%;
+      background: #22c55e;
+      transition: width 0.12s ease;
+    }
+
+    /* Downed & Revive Progress Banner */
+    #mp-revive-box {
+      min-width: 280px;
+      max-width: min(420px, 84vw);
+      background: rgba(10, 14, 20, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.6);
+      padding: 8px 14px;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+    }
+    #mp-revive-box.downed {
+      border-color: rgba(239, 68, 68, 0.8);
+      background: rgba(45, 10, 14, 0.88);
+    }
+    #mp-revive-box.hidden {
+      display: none;
+    }
+    #mp-revive-label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #f8fafc;
+      margin-bottom: 6px;
+    }
+    .mp-revive-track {
+      height: 7px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+    #mp-revive-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      transition: width 0.08s linear;
+    }
+    #mp-revive-box.downed #mp-revive-fill {
+      background: linear-gradient(90deg, #b91c1c, #ef4444);
+    }
+
+    /* Multiplayer Match Results Table */
+    .mp-results-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .mp-res-stat {
+      background: rgba(14, 20, 30, 0.85);
+      border: 1px solid var(--border-tac);
+      padding: 10px;
+      text-align: center;
+    }
+    .mp-res-stat .stat-val {
+      font-size: 22px;
+    }
+    .mp-scoreboard {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .mp-scoreboard th {
+      text-align: left;
+      padding: 7px 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-tac);
+    }
+    .mp-scoreboard td {
+      padding: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-family: 'SpaceMono', monospace;
+    }
+    .mp-scoreboard td:first-child {
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Loading Gate -->
+  <div id="loading-gate" data-gate="loading">
+    <div class="load-title">DEADFALL PROTOCOL</div>
+    <div class="load-bar-track"><div class="load-bar-fill" id="load-bar-fill"></div></div>
+    <div class="load-sub" id="load-status">Initializing Quarantine Zone...</div>
+  </div>
+
+  <!-- Visual Feedback Overlays -->
+  <div id="damage-vignette"></div>
+  <div id="sniper-scope"></div>
+  <div id="crosshair" class="hidden">
+    <div class="ch-line ch-top"></div>
+    <div class="ch-line ch-bot"></div>
+    <div class="ch-line ch-left"></div>
+    <div class="ch-line ch-right"></div>
+    <div class="ch-line ch-dot"></div>
+  </div>
+  <div id="hitmarker"></div>
+  <div id="killfeed"></div>
+
+  <!-- Cinematic Main Menu -->
+  <div id="main-menu" class="hidden">
+    <div class="menu-header">
+      <div class="menu-badge">Quarantine Sector 07</div>
+      <h1 class="menu-title">DEADFALL <span>PROTOCOL</span></h1>
+      <p class="menu-tagline">Survive the outbreak. Secure the city. Eliminate the horde.</p>
+    </div>
+
+    <div class="menu-nav">
+      <button class="menu-btn primary" id="btn-start-game">
+        <span>Start Game</span>
+        <span class="btn-tag" id="menu-mode-badge">SURVIVAL</span>
+      </button>
+      <button class="menu-btn" id="btn-continue" disabled>
+        <span>Continue</span>
+        <span class="btn-tag" id="continue-tag">NO SAVE</span>
+      </button>
+      <button class="menu-btn" id="btn-game-modes">
+        <span>Game Modes</span>
+        <span class="btn-tag">3 MODES</span>
+      </button>
+      <button class="menu-btn" id="btn-multiplayer">
+        <span>Multiplayer</span>
+        <span class="btn-tag">2-4 CO-OP</span>
+      </button>
+      <button class="menu-btn" id="btn-settings">
+        <span>Settings</span>
+        <span class="btn-tag">CONFIG</span>
+      </button>
+      <button class="menu-btn" id="btn-exit">
+        <span>Exit Game</span>
+        <span class="btn-tag">STANDBY</span>
+      </button>
+    </div>
+
+    <div class="menu-footer">
+      <div id="menu-controls-hint">WASD Move · Mouse Aim/Fire · RMB ADS · Shift Sprint · C Crouch · Space Jump · R Reload · 1-6 Weapons · V Knife · G Grenade</div>
+      <div class="menu-records">
+        <span>BEST SCORE: <strong id="rec-score">0</strong></span>
+        <span>MAX WAVE: <strong id="rec-wave">0</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game AAA HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="minimap-frame">
+        <canvas id="minimap-canvas" width="132" height="132"></canvas>
+        <div class="minimap-label">SECTOR RADAR</div>
+      </div>
+      <div id="mp-team-panel" class="hidden">
+        <div class="mp-team-title">SQUAD VITALS</div>
+        <div id="mp-team-list"></div>
+      </div>
+    </div>
+
+    <div class="hud-top-center">
+      <div class="objective-plate">
+        <div class="objective-kicker" id="obj-kicker">OBJECTIVE</div>
+        <div class="objective-text" id="obj-text">Survive the infected horde</div>
+      </div>
+      <div id="boss-bar-wrap" class="hidden">
+        <div class="boss-name">
+          <span id="boss-name-label">APEX BEHEMOTH</span>
+          <span id="boss-hp-pct">100%</span>
+        </div>
+        <div class="boss-track"><div id="boss-hp-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="wave-plate">
+        <div class="stat-block">
+          <div class="stat-kicker">WAVE</div>
+          <div class="stat-val" id="hud-wave">1</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-kicker">HOSTILES</div>
+          <div class="stat-val red" id="hud-hostiles">0</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-kicker">SCORE</div>
+          <div class="stat-val" id="hud-score">0</div>
+        </div>
+      </div>
+      <div class="hud-top-actions">
+        <div class="env-chip" id="hud-env">21:00 · STORM</div>
+        <button id="btn-pause-hud" type="button">PAUSE [ESC]</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom-left">
+      <div class="vitals-plate">
+        <div class="vital-row">
+          <span class="vital-label">HEALTH</span>
+          <span class="vital-num" id="hud-hp">100</span>
+        </div>
+        <div class="bar-track"><div id="hp-fill"></div></div>
+        <div class="vital-row">
+          <span class="vital-label">STAMINA</span>
+          <span class="vital-label" id="hud-stance">STANDING</span>
+        </div>
+        <div class="bar-track thin"><div id="stamina-fill"></div></div>
+        <div class="tactical-mini-row">
+          <span>GRENADES [G]: <strong id="hud-grenades">3</strong></span>
+          <span>KILLS: <strong id="hud-kills">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-center">
+      <div id="mp-revive-box" class="hidden">
+        <div id="mp-revive-label">HOLD [E] TO REVIVE</div>
+        <div class="mp-revive-track"><div id="mp-revive-fill"></div></div>
+      </div>
+      <div id="prompt-banner" class="hidden">Click screen to lock aim</div>
+    </div>
+
+    <div class="hud-bottom-right">
+      <div class="weapon-plate">
+        <div class="weapon-name-row">
+          <span class="weapon-mode" id="hud-reload-state">READY</span>
+          <span class="weapon-name" id="hud-weapon-name">M4A1-X RIFLE</span>
+        </div>
+        <div class="ammo-row">
+          <span id="ammo-mag">30</span>
+          <span id="ammo-res">/ 150</span>
+        </div>
+        <div class="weapon-slots" id="weapon-slots">
+          <span class="w-slot" data-slot="0">1</span>
+          <span class="w-slot" data-slot="1">2</span>
+          <span class="w-slot active" data-slot="2">3</span>
+          <span class="w-slot" data-slot="3">4</span>
+          <span class="w-slot" data-slot="4">5</span>
+          <span class="w-slot" data-slot="5">6</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Modes Modal -->
+  <div class="modal-backdrop hidden" id="modal-modes">
+    <div class="modal-card">
+      <h2 class="modal-title">Select Game Mode</h2>
+      <div class="mode-grid">
+        <button class="mode-card active" data-mode="survival" type="button">
+          <h4>Survival</h4>
+          <p>Endless escalating zombie waves across the ruined city. Scavenge crates and hold out as long as possible.</p>
+        </button>
+        <button class="mode-card" data-mode="story" type="button">
+          <h4>Story Ops</h4>
+          <p>Complete 4 tactical missions: reach the Military Outpost, clear St. Jude Hospital, purge the Metro Tunnel, and defeat the Apex Behemoth.</p>
+        </button>
+        <button class="mode-card" data-mode="horde" type="button">
+          <h4>Horde Rush</h4>
+          <p>High-intensity rapid waves with dense infected packs, armored Tanks, and frequent boss surges.</p>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button class="tac-btn" id="btn-modes-close" type="button">Back</button>
+        <button class="tac-btn primary" id="btn-modes-deploy" type="button">Deploy Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="modal-settings">
+    <div class="modal-card">
+      <h2 class="modal-title">Tactical Settings</h2>
+      <div class="setting-row">
+        <label for="set-sens">Mouse Sensitivity</label>
+        <input type="range" id="set-sens" min="0.3" max="2.5" step="0.1" value="1.0">
+      </div>
+      <div class="setting-row">
+        <label for="set-volume">Master Volume</label>
+        <input type="range" id="set-volume" min="0" max="1" step="0.05" value="0.8">
+      </div>
+      <div class="setting-row">
+        <label for="set-weather">Weather &amp; Atmosphere</label>
+        <select id="set-weather">
+          <option value="storm">Storm Rain</option>
+          <option value="ash">Ash Fog</option>
+          <option value="night">Clear Night</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="set-bloom">Cinematic Bloom</label>
+        <select id="set-bloom">
+          <option value="on">Enabled</option>
+          <option value="off">Performance</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="tac-btn primary" id="btn-settings-close" type="button">Save &amp; Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div class="modal-backdrop hidden" id="modal-pause">
+    <div class="modal-card">
+      <h2 class="modal-title">Mission Paused</h2>
+      <div class="modal-actions" style="justify-content: flex-start; flex-direction: column; align-items: stretch;">
+        <button class="tac-btn primary" id="btn-resume" type="button">Resume Mission</button>
+        <button class="tac-btn" id="btn-pause-settings" type="button">Settings</button>
+        <button class="tac-btn" id="btn-pause-restart" type="button">Restart Mission</button>
+        <button class="tac-btn" id="btn-pause-menu" type="button">Return to Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Modal -->
+  <div class="modal-backdrop hidden" id="modal-gameover">
+    <div class="modal-card">
+      <h2 class="modal-title" id="go-title">OPERATOR DOWN</h2>
+      <p id="go-subtitle" style="color: #cbd5e1; margin-top: 0;">The quarantine zone claimed another survivor.</p>
+      <div class="setting-row"><span>Mode</span><strong id="go-mode">SURVIVAL</strong></div>
+      <div class="setting-row"><span>Final Score</span><strong id="go-score">0</strong></div>
+      <div class="setting-row"><span>Wave Reached</span><strong id="go-wave">1</strong></div>
+      <div class="setting-row"><span>Infected Eliminated</span><strong id="go-kills">0</strong></div>
+      <div class="setting-row"><span>Headshots</span><strong id="go-headshots">0</strong></div>
+      <div class="modal-actions">
+        <button class="tac-btn" id="btn-go-menu" type="button">Main Menu</button>
+        <button class="tac-btn primary" id="btn-go-retry" type="button">Deploy Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exit Standby Modal -->
+  <div class="modal-backdrop hidden" id="modal-exit">
+    <div class="modal-card">
+      <h2 class="modal-title">Standby Mode</h2>
+      <p style="color: #cbd5e1;">Your mission progress and tactical settings have been saved safely. Close this tab when ready or return to the main menu.</p>
+      <div class="modal-actions">
+        <button class="tac-btn primary" id="btn-exit-back" type="button">Return to Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multiplayer Lobby Modal -->
+  <div class="modal-backdrop hidden" id="modal-multiplayer">
+    <div class="modal-card mp-card">
+      <div class="mp-header">
+        <h2 class="modal-title">Multiplayer Co-Op Lobby</h2>
+        <div class="mp-status-pill" id="mp-status-pill">
+          <span class="mp-status-dot"></span>
+          <span id="mp-status-text">DISCONNECTED</span>
+        </div>
+      </div>
+
+      <!-- Setup View (Create or Join Room) -->
+      <div class="mp-view" id="mp-setup-view">
+        <div class="mp-field-grid">
+          <div class="mp-field">
+            <label for="mp-server-url">WebSocket Server URL</label>
+            <input type="text" class="mp-input" id="mp-server-url" value="ws://localhost:8080" placeholder="ws://localhost:8080" autocomplete="off">
+          </div>
+          <div class="mp-field">
+            <label for="mp-username">Operator Callsign</label>
+            <input type="text" class="mp-input" id="mp-username" value="OPERATOR-01" maxlength="16" placeholder="OPERATOR-01" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="mp-split-panels">
+          <div class="mp-subpanel">
+            <h4>Host Squad Room</h4>
+            <div class="mp-field">
+              <label for="mp-mode-select">Mission Mode</label>
+              <select class="mp-input" id="mp-mode-select">
+                <option value="survival">Survival Co-Op</option>
+                <option value="horde">Horde Rush Co-Op</option>
+                <option value="story">Story Ops Co-Op</option>
+              </select>
+            </div>
+            <button class="tac-btn primary" id="btn-mp-create" type="button">Create Room</button>
+          </div>
+
+          <div class="mp-subpanel">
+            <h4>Join Existing Room</h4>
+            <div class="mp-field">
+              <label for="mp-room-code-input">6-Character Room Code</label>
+              <input type="text" class="mp-input code-input" id="mp-room-code-input" maxlength="6" placeholder="Q7X9M2" autocomplete="off">
+            </div>
+            <button class="tac-btn accent-cyan" id="btn-mp-join" type="button">Join Room</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Room View -->
+      <div class="mp-view hidden" id="mp-room-view">
+        <div class="mp-room-banner">
+          <div>
+            <div class="mp-code-kicker">Quarantine Squad Room Code</div>
+            <div class="mp-code-value" id="mp-room-code-display">------</div>
+            <div class="mp-slot-meta" id="mp-room-meta">SURVIVAL · 1/4 OPERATORS</div>
+          </div>
+          <button class="tac-btn accent-cyan" id="btn-mp-copy" type="button">Copy Code</button>
+        </div>
+
+        <div class="mp-roster" id="mp-roster"></div>
+
+        <div class="modal-actions" style="justify-content: space-between;">
+          <button class="tac-btn" id="btn-mp-leave" type="button">Leave Room</button>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="tac-btn accent-green" id="btn-mp-ready" type="button">Ready</button>
+            <button class="tac-btn primary" id="btn-mp-start" type="button" disabled>Start Match</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mp-notice hidden" id="mp-notice"></div>
+
+      <div class="modal-actions">
+        <button class="tac-btn" id="btn-mp-close" type="button">Back to Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multiplayer Match Results Modal -->
+  <div class="modal-backdrop hidden" id="modal-mp-results">
+    <div class="modal-card mp-card">
+      <h2 class="modal-title" style="color: #fca5a5;">SQUAD FALLEN · MATCH RESULTS</h2>
+      <div class="mp-results-summary">
+        <div class="mp-res-stat">
+          <div class="stat-kicker">WAVE REACHED</div>
+          <div class="stat-val" id="mp-res-wave">1</div>
+        </div>
+        <div class="mp-res-stat">
+          <div class="stat-kicker">SURVIVAL TIME</div>
+          <div class="stat-val" id="mp-res-time">00:00</div>
+        </div>
+        <div class="mp-res-stat">
+          <div class="stat-kicker">TEAM KILLS</div>
+          <div class="stat-val" id="mp-res-kills">0</div>
+        </div>
+        <div class="mp-res-stat">
+          <div class="stat-kicker">TEAM SCORE</div>
+          <div class="stat-val" id="mp-res-score">0</div>
+        </div>
+      </div>
+
+      <table class="mp-scoreboard">
+        <thead>
+          <tr>
+            <th>OPERATOR</th>
+            <th>KILLS</th>
+            <th>HEADSHOTS</th>
+            <th>REVIVES</th>
+            <th>SCORE</th>
+          </tr>
+        </thead>
+        <tbody id="mp-res-tbody"></tbody>
+      </table>
+
+      <div class="modal-actions">
+        <button class="tac-btn" id="btn-mp-res-menu" type="button">Main Menu</button>
+        <button class="tac-btn primary" id="btn-mp-res-lobby" type="button">Return to Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

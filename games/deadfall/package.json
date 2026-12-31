@@ -1,0 +1,8 @@
+{
+  "name": "deadfall-protocol",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "build": "pf-build"
+  }
+}
