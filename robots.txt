@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://sumedhwalvekar95-prog.github.io/deraxgames/sitemap.xml
